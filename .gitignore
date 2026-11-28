@@ -19,7 +19,8 @@ Thumbs.db
 # Local secrets & settings
 .env
 *.local
-application-local.propertiescookies.txt
+application-local.properties
+cookies.txt
 ava.txt
 priya.txt
 new.txt
