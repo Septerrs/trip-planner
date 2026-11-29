@@ -13,6 +13,9 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.sql.SQLException;
+import java.util.Optional;
+import org.springframework.dao.DataAccessException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -65,10 +68,23 @@ public class GlobalExceptionHandler {
     //400: CHECK constraint or foreign key violation
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
+        Optional<String> triggerMsg = triggerMessage(ex);
+        if (triggerMsg.isPresent()) {
+            return build(HttpStatus.BAD_REQUEST, triggerMsg.get());
+        }
         log.warn("Constraint violation: {}", ex.getMostSpecificCause().getMessage());
         return build(HttpStatus.BAD_REQUEST, "Some of the data is invalid");
     }
-
+        //400: our triggers (SIGNAL SQLSTATE '45000'); anything else from the DB is a 500
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ErrorResponse> handleDataAccess(DataAccessException ex) {
+        Optional<String> triggerMsg = triggerMessage(ex);
+        if (triggerMsg.isPresent()) {
+            return build(HttpStatus.BAD_REQUEST, triggerMsg.get());
+        }
+        log.error("Database error", ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "A database error occurred");
+    }
     //Everything else
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleOther(Exception ex) {
@@ -82,5 +98,15 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(ErrorResponse.of(status, message));
+    }
+    private Optional<String> triggerMessage(Throwable t) {
+        while (t != null) {
+            if (t instanceof SQLException sql && "45000".equals(sql.getSQLState())) {
+                String msg = sql.getMessage();
+                return Optional.of(msg == null ? "Request rejected by the database": msg.replaceFirst("^\\(conn=\\d+\\)\\s*", ""));
+            }
+            t = t.getCause();
+        }
+        return Optional.empty();
     }
 }
