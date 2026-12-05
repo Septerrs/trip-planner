@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { dateRange, Modal, money, TextField, TripFields } from './Dashboard.jsx'
+import ActivityPanel from './ActivityPanel.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -386,6 +387,13 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
               <p>{dateRange(stop.arrivalDate, stop.departureDate)}</p>
               <p className="muted">{stop.nights} nights · {stop.activityCount} activities</p>
               {stop.notes && <p>{stop.notes}</p>}
+              <ActivityPanel // render the ActivityPanel component for each city stop, passing in the relevant itinerary ID, city ID, arrival and departure dates, and ownership status to allow users to view and manage activities for that stop
+                itineraryId={stop.itineraryId}
+                cityId={stop.cityId}
+                arrivalDate={stop.arrivalDate}
+                departureDate={stop.departureDate}
+                canEdit={isOwner}
+              />
             </article>
           ))}
         </div>
@@ -456,6 +464,7 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
             </div>
           </form>
         </Modal>
+        
       )}
     </section>
   )
