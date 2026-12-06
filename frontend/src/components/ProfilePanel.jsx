@@ -7,7 +7,7 @@ export default function ProfilePanel({ onClose }) {
     firstName: '',
     lastName: '',
     email: '',
-    phoneText: '',
+    phoneNumbers: [],
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -24,7 +24,7 @@ export default function ProfilePanel({ onClose }) {
           firstName: profile.firstName || '',
           lastName: profile.lastName || '',
           email: profile.email || '',
-          phoneText: (profile.phoneNumbers || []).join('\n'),
+          phoneNumbers: profile.phoneNumbers || [],
         })
       })
       .catch((requestError) => {
@@ -43,6 +43,33 @@ export default function ProfilePanel({ onClose }) {
     setValues((current) => ({ ...current, [event.target.name]: event.target.value }))
   }
 
+  function updatePhone(index, value) {
+    setSaved(false)
+    setError('')
+    setValues((current) => ({
+      ...current,
+      phoneNumbers: current.phoneNumbers.map((phone, phoneIndex) =>
+        phoneIndex === index ? value : phone,
+      ),
+    }))
+  }
+
+  function addPhone() {
+    setSaved(false)
+    setValues((current) => ({
+      ...current,
+      phoneNumbers: [...current.phoneNumbers, ''],
+    }))
+  }
+
+  function removePhone(index) {
+    setSaved(false)
+    setValues((current) => ({
+      ...current,
+      phoneNumbers: current.phoneNumbers.filter((_, phoneIndex) => phoneIndex !== index),
+    }))
+  }
+
   async function submit(event) {
     event.preventDefault()
     setError('')
@@ -50,7 +77,7 @@ export default function ProfilePanel({ onClose }) {
 
     const firstName = values.firstName.trim()
     const lastName = values.lastName.trim()
-    const phoneNumbers = values.phoneText.split('\n').map((phone) => phone.trim()).filter(Boolean)
+    const phoneNumbers = values.phoneNumbers.map((phone) => phone.trim()).filter(Boolean)
 
     if (!firstName || !lastName) {
       setError('Enter both your first and last name.')
@@ -68,7 +95,7 @@ export default function ProfilePanel({ onClose }) {
         firstName: updated.firstName || '',
         lastName: updated.lastName || '',
         email: updated.email || '',
-        phoneText: (updated.phoneNumbers || []).join('\n'),
+        phoneNumbers: updated.phoneNumbers || [],
       })
       setSaved(true)
     } catch (requestError) {
@@ -84,9 +111,9 @@ export default function ProfilePanel({ onClose }) {
         <div className="loading-inline"><span className="spinner" />Loading profile…</div>
       ) : (
         <>
-          <p className="muted modal-intro">Demo profile changes are temporary and reset when the page reloads.</p>
+          <p className="muted modal-intro">Keep your contact information up to date.</p>
           {error && <div className="notice notice-error" role="alert">{error}</div>}
-          {saved && <div className="notice notice-success" role="status">Demo profile updated.</div>}
+          {saved && <div className="notice notice-success" role="status">Profile updated.</div>}
           <form className="form-stack" onSubmit={submit}>
             <div className="form-row">
               <label className="field">
@@ -103,11 +130,38 @@ export default function ProfilePanel({ onClose }) {
               <input name="email" type="email" value={values.email} readOnly />
               <small className="muted">Email editing is not included in this demo.</small>
             </label>
-            <label className="field">
+            <div className="field">
               <span>Phone numbers</span>
-              <textarea name="phoneText" value={values.phoneText} onChange={update} rows={3} placeholder="Enter one phone number per line" />
-              <small className="muted">Demo only. Enter one phone number per line.</small>
-            </label>
+              {values.phoneNumbers.map((phone, index) => (
+                <div className="phone-number-row" key={index}>
+                  <label className="sr-only" htmlFor={`profile-phone-${index}`}>
+                    Phone number {index + 1}
+                  </label>
+                  <input
+                    id={`profile-phone-${index}`}
+                    type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    maxLength={20}
+                    value={phone}
+                    onChange={(event) => updatePhone(index, event.target.value)}
+                    placeholder="e.g. +1 555 123 4567"
+                  />
+                  <button
+                    className="text-button phone-number-remove"
+                    type="button"
+                    onClick={() => removePhone(index)}
+                    aria-label={`Remove phone number ${index + 1}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <button className="button button-quiet button-small" type="button" onClick={addPhone}>
+                + Add phone number
+              </button>
+              <small className="muted">Include the country code when needed. Each number can be up to 20 characters.</small>
+            </div>
             <div className="modal-actions">
               <button className="button button-quiet" type="button" onClick={onClose}>Close</button>
               <button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
