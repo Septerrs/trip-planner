@@ -2,11 +2,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { dateRange, Modal, money, TextField, TripFields } from './Dashboard.jsx'
+import ActivityPanel from './ActivityPanel.jsx'
+import { searchPlaces } from '../services/v2.js'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'members', label: 'Travelers' },
   { id: 'expenses', label: 'Expenses' },
+  { id: 'itinerary', label: 'Itinerary' }, //added new for itinerary 
   { id: 'settle-up', label: 'Settle up' },
 ]
 
@@ -14,6 +17,7 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
   const [trip, setTrip] = useState(null)
   const [members, setMembers] = useState([])
   const [expenses, setExpenses] = useState([])
+  const [itineraries, setItineraries] = useState([]) // itineraries 
   const [settlement, setSettlement] = useState({ balances: [], transfers: [] })
   const [tab, setTab] = useState('overview')
   const [loading, setLoading] = useState(true)
@@ -25,16 +29,18 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
   const loadWorkspace = useCallback(async () => {
     setError('')
     try {
-      const [tripResult, memberResult, expenseResult, settleResult] = await Promise.all([
+      const [tripResult, memberResult, expenseResult, settleResult, itinerariesResult] = await Promise.all([
         api(`/trips/${tripId}`),
         api(`/trips/${tripId}/members`),
         api(`/trips/${tripId}/expenses`),
         api(`/trips/${tripId}/settle-up`),
+        api(`/trips/${tripId}/itineraries`)
       ])
       setTrip(tripResult)
       setMembers(memberResult)
       setExpenses(expenseResult)
       setSettlement(settleResult)
+      setItineraries(itinerariesResult) 
     } catch (requestError) {
       setError(requestError.message)
       if (requestError.status === 404) setTrip(null)
@@ -145,6 +151,23 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
         </section>
       )}
 
+      {tab === 'itinerary' && (  //added new for itinerary, this renders the ItineraryPanel component when the itinerary tab is selected
+        <ItineraryPanel
+          tripId={tripId}
+          trip={trip}
+          isOwner={isOwner}
+          itineraries={itineraries}
+          onChanged={async () => {
+            const [stops, updatedTrip] = await Promise.all([
+              api(`/trips/${tripId}/itineraries`),
+              api(`/trips/${tripId}`),
+            ])
+            setItineraries(stops)
+            setTrip(updatedTrip) // update trip data in case itinerary changes affect trip summary (like city count)
+          }}
+        />
+      )}
+
       {tab === 'members' && (
         <MembersPanel
           tripId={tripId}
@@ -229,6 +252,227 @@ function SummaryItem({ label, value, icon }) {
   return <div className="summary-item"><span className="summary-icon">{icon}</span><div><span>{label}</span><strong>{value}</strong></div></div>
 }
 
+function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // added new for itinerary, this component handles the itinerary tab, allowing users to view, add, edit, and delete city stops for the trip
+  const [cities, setCities] = useState([])
+  const [form, setForm] = useState(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    api('/cities') // fetch the list of cities from the API to populate the city selection dropdown in the itinerary form
+      .then((result) => {
+        if (active) setCities(result)
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  function startCreate() { // initialize the form state for creating a new city stop, setting default values for arrival and departure dates based on the trip's start and end dates
+    setError('')
+    setForm({
+      cityId: '',
+      arrivalDate: trip.startDate,
+      departureDate: trip.endDate,
+      notes: '',
+    })
+  }
+
+  function startEdit(stop) { //  initialize the form state for editing an existing city stop, populating the form with the stop's current data
+    setError('')
+    setForm({
+      itineraryId: stop.itineraryId,
+      cityId: String(stop.cityId),
+      arrivalDate: stop.arrivalDate,
+      departureDate: stop.departureDate,
+      notes: stop.notes || '',
+    })
+  }
+
+  function updateForm(event) {
+    setForm((current) => ({
+      ...current,
+      [event.target.name]: event.target.value,
+    }))
+  }
+
+  async function saveStop(event) {
+    event.preventDefault()
+    setError('')
+    setSaving(true)
+
+    const body = {
+      cityId: Number(form.cityId),
+      arrivalDate: form.arrivalDate,
+      departureDate: form.departureDate,
+      notes: form.notes || null,
+    }
+
+    try {
+      if (form.itineraryId) {
+        await api(`/trips/${tripId}/itineraries/${form.itineraryId}`, {
+          method: 'PUT',
+          body,
+        })
+      } else {
+        await api(`/trips/${tripId}/itineraries`, {
+          method: 'POST',
+          body,
+        })
+      }
+
+      setForm(null)
+      await onChanged()
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteStop(stop) { // handle the deletion of a city stop, prompting the user for confirmation before sending a DELETE request to the API and refreshing the itinerary list upon success
+    if (!window.confirm(`Delete the stop in ${stop.cityName}?`)) return
+
+    setError('')
+    try {
+      await api(`/trips/${tripId}/itineraries/${stop.itineraryId}`, {
+        method: 'DELETE',
+      })
+      await onChanged()
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  return ( // render the itinerary panel, displaying the list of city stops and providing buttons for adding, editing, and deleting stops based on the user's ownership status
+    <section className="section-content">
+      <div className="section-toolbar">
+        <div>
+          <span className="eyebrow">Plan the route</span>
+          <h2>City stops</h2>
+        </div>
+        {isOwner && (
+          <button className="button button-primary" onClick={startCreate}>
+            Add stop
+          </button>
+        )}
+      </div>
+
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+
+      {itineraries.length === 0 ? (
+        <EmptyPanel title="No city stops yet" text="Add the first stop to this trip." />
+      ) : (
+        <div className="itinerary-list">
+          {itineraries.map((stop) => (
+            <article className="panel" key={stop.itineraryId}>
+              <div className="panel-heading">
+                <h3>{stop.cityName}</h3>
+                {isOwner && (
+                  <div>
+                    <button className="button button-quiet" onClick={() => startEdit(stop)}>
+                      Edit
+                    </button>
+                    <button className="button button-danger-quiet" onClick={() => deleteStop(stop)}>
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p>{dateRange(stop.arrivalDate, stop.departureDate)}</p>
+              <p className="muted">{stop.nights} nights · {stop.activityCount} activities</p>
+              {stop.notes && <p>{stop.notes}</p>}
+              <ActivityPanel // render the ActivityPanel component for each city stop, passing in the relevant itinerary ID, city ID, arrival and departure dates, and ownership status to allow users to view and manage activities for that stop
+                tripId={tripId}
+                itineraryId={stop.itineraryId}
+                cityId={stop.cityId}
+                arrivalDate={stop.arrivalDate}
+                departureDate={stop.departureDate}
+                canEdit={isOwner}
+                onChanged={onChanged}
+              />
+            </article>
+          ))}
+        </div>
+      )}
+
+      {form && ( // render the modal form for adding or editing a city stop, including fields for selecting a city, specifying arrival and departure dates, and adding optional notes. The form handles validation and submission to the API.
+        <Modal
+          title={form.itineraryId ? 'Edit city stop' : 'Add a city stop'}
+          onClose={() => setForm(null)}
+        >
+          <form className="form-stack" onSubmit={saveStop}>
+            <label className="field">
+              <span>City</span>
+              <select name="cityId" value={form.cityId} onChange={updateForm} required>
+                <option value="">Choose a city</option>
+                {cities.map((city) => (
+                  <option key={city.cityId} value={city.cityId}>
+                    {[city.cityName, city.region, city.country].filter(Boolean).join(', ')}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="form-row">
+              <label className="field">
+                <span>Arrival date</span>
+                <input
+                  name="arrivalDate"
+                  type="date"
+                  value={form.arrivalDate}
+                  min={trip.startDate}
+                  max={trip.endDate}
+                  onChange={updateForm}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Departure date</span>
+                <input
+                  name="departureDate"
+                  type="date"
+                  value={form.departureDate}
+                  min={form.arrivalDate || trip.startDate}
+                  max={trip.endDate}
+                  onChange={updateForm}
+                  required
+                />
+              </label>
+            </div>
+
+            <label className="field">
+              <span>Notes (optional)</span>
+              <textarea
+                name="notes"
+                value={form.notes}
+                onChange={updateForm}
+                maxLength={2000}
+              />
+            </label>
+
+            <div className="modal-actions">
+              <button className="button button-quiet" type="button" onClick={() => setForm(null)}>
+                Cancel
+              </button>
+              <button className="button button-primary" disabled={saving}>
+                {saving ? 'Saving…' : form.itineraryId ? 'Save changes' : 'Add stop'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+        
+      )}
+    </section>
+  )
+}
+
 function MembersPanel({ tripId, members, isOwner, onChanged }) {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -308,6 +552,7 @@ function ExpenseCard({ expense, onEdit, onDelete }) {
       <div className="expense-main">
         <div className="expense-title-line"><h3>{expense.description || categoryLabel(expense.category)}</h3><span className="expense-date">{date}</span></div>
         <p>Paid by <strong>{expense.payer.firstName} {expense.payer.lastName}</strong>{expense.location ? ` · ${expense.location}` : ''}</p>
+        {expense.place?.name && <p className="muted">Place: {expense.place.name}</p>}
         <div className="expense-shares">
           {expense.shares.map((share) => (
             <span key={share.userId}>{share.firstName} {share.lastName} <strong>{money(share.shareAmount)}</strong></span>
@@ -334,6 +579,7 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
     category: expense?.category || 'food',
     location: expense?.location || '',
     payerUserId: expense?.payer?.userId ?? user.userId,
+    
   })
   const [splitUserIds, setSplitUserIds] = useState(
     expense ? expense.shares.map((share) => share.userId) : members.map((member) => member.userId),
@@ -341,6 +587,38 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [placeQuery, setPlaceQuery] = useState(expense?.place?.name || '')
+  const [places, setPlaces] = useState([])
+  const [placeId, setPlaceId] = useState(
+    expense?.place?.placeId ? String(expense.place.placeId) : '',
+  )
+
+  useEffect(() => {
+    let active = true
+
+    const query = placeQuery.trim()
+    if (query.length < 2) {
+      setPlaces([])
+      return () => {
+        active = false
+      }
+    }
+
+    const timer = setTimeout(() => {
+      searchPlaces({ query })
+        .then((results) => {
+          if (active) setPlaces(results)
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message)
+        })
+    }, 250)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [placeQuery])
 
   function update(event) {
     setValues((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -368,7 +646,7 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
       expenseDate: values.expenseDate,
       category: values.category || null,
       location: values.location || null,
-      placeId: null,
+      placeId: placeId ? Number(placeId) : null,
       splitUserIds,
     }
     if (expense && isOwner) body.payerUserId = Number(values.payerUserId)
@@ -407,6 +685,28 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
           </label>
           <TextField label="Location (optional)" name="location" value={values.location} onChange={update} error={fieldErrors.location} maxLength={150} placeholder="Where was it?" />
         </div>
+
+        <label className="field"> {/*added new for place search, this field allows users to search for a place related to the expense, providing an optional selection from the search results*/}
+          <span>Find a place (optional)</span>
+          <input
+            value={placeQuery}
+            onChange={(event) => {
+              setPlaceQuery(event.target.value)
+              setPlaceId('')
+            }}
+            placeholder="Search places"
+          />
+          <small className="muted">Type at least two characters to search.</small>
+          <select value={placeId} onChange={(event) => setPlaceId(event.target.value)}>
+            <option value="">No place selected</option>
+            {places.map((place) => (
+              <option key={place.placeId} value={place.placeId}>
+                {place.name} — {place.cityName}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {isOwner && expense && (
           <label className="field"><span>Paid by</span>
             <select name="payerUserId" value={values.payerUserId} onChange={update}>
