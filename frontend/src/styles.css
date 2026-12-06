@@ -196,6 +196,7 @@ h1, h2, h3 { font-family: var(--serif); letter-spacing: -.045em; }
 .member-main > span { color: #858d84; font-size: 10px; }
 .member-remove { margin-left: 2px; }
 .expense-list { display: grid; gap: 9px; }
+.expense-filter { width: min(100%, 280px); margin: 16px 0; }
 .expense-card { padding: 15px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: flex-start; gap: 12px; border: 1px solid #e8e7df; border-radius: 9px; background: #fffefa; }
 .expense-category-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: #5c755f; background: #edf2e4; font-size: 17px; }
 .expense-title-line { display: flex; align-items: baseline; gap: 11px; }

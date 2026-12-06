@@ -24,7 +24,14 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
   const [error, setError] = useState('')
   const [showTripForm, setShowTripForm] = useState(false)
   const [showExpenseForm, setShowExpenseForm] = useState(false)
+  const [expensePayerFilter, setExpensePayerFilter] = useState('') // added new for filtering expenses by payer
   const isOwner = trip?.myRole === 'owner'
+
+  const filteredExpenses = expensePayerFilter // filter expenses by payer if a filter is set, otherwise return all expenses
+  ? expenses.filter(
+      (expense) => String(expense.payer?.userId) === expensePayerFilter,
+    )
+  : expenses
 
   const loadWorkspace = useCallback(async () => {
     setError('')
@@ -190,11 +197,36 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
             <div><span className="eyebrow">Keep every dollar in view</span><h2>Trip expenses</h2></div>
             <button className="button button-primary" onClick={() => setShowExpenseForm(true)}><span className="plus">+</span> Add expense</button>
           </div>
+          {expenses.length > 0 && ( // added new for filtering expenses by payer, this renders a dropdown to select a traveler to filter the expense list
+            <label className="field expense-filter">
+              <span>Show expenses paid by</span>
+              <select
+                value={expensePayerFilter}
+                onChange={(event) => setExpensePayerFilter(event.target.value)}
+              >
+                <option value="">All travelers</option>
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.firstName} {member.lastName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
           {expenses.length === 0 ? (
-            <EmptyPanel title="No expenses yet" text="Add the first shared expense to get started." />
+            <EmptyPanel
+              title="No expenses yet"
+              text="Add the first shared expense to get started."
+            />
+          ) : filteredExpenses.length === 0 ? (
+            <EmptyPanel
+              title="No expenses for this traveler"
+              text="Choose another traveler or show all expenses."
+            />
           ) : (
             <div className="expense-list">
-              {expenses.map((expense) => (
+              {filteredExpenses.map((expense) => (
                 <ExpenseCard
                   key={expense.expenseId}
                   expense={expense}
@@ -202,7 +234,9 @@ export default function TripWorkspace({ tripId, user, onBack, onDeleted }) {
                   onDelete={async () => {
                     if (!window.confirm('Delete this expense? This action cannot be undone.')) return
                     try {
-                      await api(`/trips/${tripId}/expenses/${expense.expenseId}`, { method: 'DELETE' })
+                      await api(`/trips/${tripId}/expenses/${expense.expenseId}`, {
+                        method: 'DELETE',
+                      })
                       await refreshMoney()
                     } catch (requestError) {
                       setError(requestError.message)
