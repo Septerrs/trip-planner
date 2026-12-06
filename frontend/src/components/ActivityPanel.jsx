@@ -19,11 +19,13 @@ const ACTIVITY_TYPES = [
 ]
 
 export default function ActivityPanel({
+  tripId,
   itineraryId,
   cityId,
   arrivalDate,
   departureDate,
-  canEdit = true, // Demo assumption; confirm backend permissions for real use.
+  canEdit = true,
+  onChanged,
 }) {
   const [activities, setActivities] = useState([])
   const [places, setPlaces] = useState([])
@@ -35,39 +37,19 @@ export default function ActivityPanel({
   useEffect(() => {
     let active = true
 
-    async function loadDemoData() {
+    async function loadData() {
       setLoading(true)
       setError('')
 
       try {
         const [activityResults, placeResults] = await Promise.all([
-          listActivities(itineraryId),
+          listActivities(tripId, itineraryId),
           searchPlaces({ cityId }),
         ])
 
         if (!active) return
 
-        // Keep demo place links in the selected stop's city.
-        const cityPlaceIds = new Set(placeResults.map((place) => place.placeId))
-        const visibleActivities = activityResults.map((activity) => {
-          const hasPlaceInThisCity =
-            activity.placeId == null || cityPlaceIds.has(activity.placeId)
-
-          const dateIsInStop =
-            activity.scheduledDate >= arrivalDate &&
-            activity.scheduledDate <= departureDate
-
-          return {
-            ...activity,
-            scheduledDate: dateIsInStop
-              ? activity.scheduledDate
-              : arrivalDate,
-            placeId: hasPlaceInThisCity ? activity.placeId : null,
-            placeName: hasPlaceInThisCity ? activity.placeName : null,
-          }
-        })
-
-        setActivities(visibleActivities)
+        setActivities(activityResults)
         setPlaces(placeResults)
       } catch (requestError) {
         if (active) setError(requestError.message)
@@ -76,12 +58,12 @@ export default function ActivityPanel({
       }
     }
 
-    loadDemoData()
+    loadData()
 
     return () => {
       active = false
     }
-  }, [itineraryId, cityId, arrivalDate, departureDate])
+  }, [tripId, itineraryId, cityId, arrivalDate, departureDate])
 
   function startCreate() {
     setError('')
@@ -141,31 +123,29 @@ export default function ActivityPanel({
       endTime: form.endTime || null,
       notes: form.notes.trim() || null,
       placeId: selectedPlace?.placeId ?? null,
-      placeName: selectedPlace?.name ?? null,
-      isDemo: true,
     }
 
     try {
       let savedActivity
 
-      if (form.itemNo) {
+      if (form.itemNo != null) {
         savedActivity = await updateActivity(
+          tripId,
           itineraryId,
           form.itemNo,
           activityData,
         )
         setActivities((current) =>
           current.map((activity) =>
-            activity.itemNo === savedActivity.itemNo
-              ? savedActivity
-              : activity,
+            activity.itemNo === savedActivity.itemNo ? savedActivity : activity,
           ),
         )
       } else {
-        savedActivity = await createActivity(itineraryId, activityData)
+        savedActivity = await createActivity(tripId, itineraryId, activityData)
         setActivities((current) => [...current, savedActivity])
       }
 
+      await onChanged?.()
       setForm(null)
     } catch (requestError) {
       setError(requestError.message)
@@ -180,10 +160,11 @@ export default function ActivityPanel({
     setError('')
 
     try {
-      await deleteActivity(itineraryId, activity.itemNo)
+      await deleteActivity(tripId, itineraryId, activity.itemNo)
       setActivities((current) =>
         current.filter((item) => item.itemNo !== activity.itemNo),
       )
+      await onChanged?.()
     } catch (requestError) {
       setError(requestError.message)
     }
@@ -341,9 +322,7 @@ export default function ActivityPanel({
                   </option>
                 ))}
               </select>
-              <small className="muted">
-                Demo places only. They are not saved to the backend.
-              </small>
+              <small className="muted">Choose a place in this city stop.</small>
             </label>
 
             <label className="field">
