@@ -102,6 +102,9 @@ h1, h2, h3 { font-family: var(--serif); letter-spacing: -.045em; }
 .field input[aria-invalid="true"], .invite-controls input[aria-invalid="true"] { border-color: #d98579; }
 .form-stack { display: grid; gap: 15px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.phone-number-row { display: flex; align-items: center; gap: 10px; }
+.phone-number-row input { flex: 1; min-width: 0; }
+.phone-number-remove { flex: 0 0 auto; }
 .text-button { padding: 0; border: 0; color: var(--green); background: transparent; font-size: 11px; font-weight: 700; }
 .text-button:hover { text-decoration: underline; }
 .danger-text { color: #ad5144; }

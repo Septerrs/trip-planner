@@ -85,22 +85,15 @@ function normalizeItem(item) {
   
   let currentProfile = copy(mockProfile)
   
-  export async function getProfile() {
-    return copy(currentProfile)
+  export function getProfile() {
+    return api('/profile')
   }
   
-  export async function saveProfile(changes) {
-    currentProfile = {
-      ...currentProfile,
-      ...changes,
-      firstName: String(changes.firstName ?? currentProfile.firstName).trim(),
-      lastName: String(changes.lastName ?? currentProfile.lastName).trim(),
-      phoneNumbers: Array.isArray(changes.phoneNumbers)
-        ? changes.phoneNumbers.map((phone) => String(phone).trim()).filter(Boolean)
-        : currentProfile.phoneNumbers,
-    }
-  
-    return copy(currentProfile)
+  export function saveProfile(changes) {
+    return api('/profile', {
+      method: 'PUT',
+      body: changes,
+    })
   }
   
   export async function getExpenseHistory(tripId, expenseId) {
