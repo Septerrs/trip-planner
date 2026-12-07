@@ -140,7 +140,8 @@ CREATE TABLE Itinerary_item (
   start_time     TIME        DEFAULT NULL,
   end_time       TIME        DEFAULT NULL,
   notes          TEXT        DEFAULT NULL,
-  place_id       INT         DEFAULT NULL,   
+  place_id       INT         DEFAULT NULL,
+  place_name     VARCHAR(150) DEFAULT NULL,
   PRIMARY KEY (itinerary_id, item_no),
   KEY idx_item_place (place_id),
   CONSTRAINT fk_item_itinerary FOREIGN KEY (itinerary_id) REFERENCES Itinerary (itinerary_id)

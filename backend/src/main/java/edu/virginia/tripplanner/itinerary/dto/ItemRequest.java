@@ -16,10 +16,12 @@ public record ItemRequest(
         LocalTime startTime,            
         LocalTime endTime,               
         @Size(max = 2000) String notes,
+        @Size(max = 150) String placeName,
         Integer placeId                  
 ) {
     public ItemRequest {
         itemType = itemType == null ? null : itemType.trim();
         notes = (notes == null || notes.isBlank()) ? null : notes.trim();
+        placeName = (placeName == null || placeName.isBlank()) ? null : placeName.trim();
     }
 }

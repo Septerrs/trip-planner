@@ -9,7 +9,7 @@ function normalizeItem(item) {
     return {
       ...item,
       placeId: item.place?.placeId ?? null,
-      placeName: item.place?.name ?? null,
+      placeName: item.placeName || item.place?.name || null,
     }
   }
   
@@ -25,6 +25,7 @@ function normalizeItem(item) {
       startTime: item.startTime || null,
       endTime: item.endTime || null,
       notes: item.notes || null,
+      placeName: item.placeName || null,
       placeId: item.placeId ? Number(item.placeId) : null,
     }
   }

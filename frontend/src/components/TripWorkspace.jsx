@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { dateRange, Modal, money, TextField, TripFields } from './Dashboard.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
-import { searchPlaces } from '../services/v2.js'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -681,39 +680,6 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
-  const [placeQuery, setPlaceQuery] = useState(expense?.place?.name || '')
-  const [places, setPlaces] = useState([])
-  const [placeId, setPlaceId] = useState(
-    expense?.place?.placeId ? String(expense.place.placeId) : '',
-  )
-
-  useEffect(() => {
-    let active = true
-
-    const query = placeQuery.trim()
-    if (query.length < 2) {
-      setPlaces([])
-      return () => {
-        active = false
-      }
-    }
-
-    const timer = setTimeout(() => {
-      searchPlaces({ query })
-        .then((results) => {
-          if (active) setPlaces(results)
-        })
-        .catch((requestError) => {
-          if (active) setError(requestError.message)
-        })
-    }, 250)
-
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [placeQuery])
-
   function update(event) {
     setValues((current) => ({ ...current, [event.target.name]: event.target.value }))
     setFieldErrors((current) => ({ ...current, [event.target.name]: '' }))
@@ -740,7 +706,6 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
       expenseDate: values.expenseDate,
       category: values.category || null,
       location: values.location || null,
-      placeId: placeId ? Number(placeId) : null,
       splitUserIds,
     }
     if (expense && isOwner) body.payerUserId = Number(values.payerUserId)
@@ -777,29 +742,8 @@ function ExpenseForm({ tripId, trip, members, user, isOwner, expense, onClose, o
             </select>
             {fieldErrors.category && <small className="field-error">{fieldErrors.category}</small>}
           </label>
-          <TextField label="Location (optional)" name="location" value={values.location} onChange={update} error={fieldErrors.location} maxLength={150} placeholder="Where was it?" />
+          <TextField label="Place or location (optional)" name="location" value={values.location} onChange={update} error={fieldErrors.location} maxLength={150} placeholder="Where was it?" />
         </div>
-
-        <label className="field"> {/*added new for place search, this field allows users to search for a place related to the expense, providing an optional selection from the search results*/}
-          <span>Find a place (optional)</span>
-          <input
-            value={placeQuery}
-            onChange={(event) => {
-              setPlaceQuery(event.target.value)
-              setPlaceId('')
-            }}
-            placeholder="Search places"
-          />
-          <small className="muted">Type at least two characters to search.</small>
-          <select value={placeId} onChange={(event) => setPlaceId(event.target.value)}>
-            <option value="">No place selected</option>
-            {places.map((place) => (
-              <option key={place.placeId} value={place.placeId}>
-                {place.name} — {place.cityName}
-              </option>
-            ))}
-          </select>
-        </label>
 
         {isOwner && expense && (
           <label className="field"><span>Paid by</span>
