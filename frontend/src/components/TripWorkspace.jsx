@@ -308,10 +308,12 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
     }
   }, [])
 
-  function startCreate() { // initialize the form state for creating a new city stop, setting default values for arrival and departure dates based on the trip's start and end dates
+  function startCreate() { // initialize the form state for creating a new city stop, resetting the form fields to default values and clearing any previous errors
     setError('')
     setForm({
-      cityId: '',
+      cityName: '',
+      region: '',
+      country: '',
       arrivalDate: trip.startDate,
       departureDate: trip.endDate,
       notes: '',
@@ -340,15 +342,31 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
     event.preventDefault()
     setError('')
     setSaving(true)
-
-    const body = {
-      cityId: Number(form.cityId),
-      arrivalDate: form.arrivalDate,
-      departureDate: form.departureDate,
-      notes: form.notes || null,
-    }
-
+  
     try {
+      let cityId = Number(form.cityId)
+  
+      // For a new stop, create or find the city first.
+      if (!form.itineraryId) {
+        const city = await api('/cities', {
+          method: 'POST',
+          body: {
+            cityName: form.cityName,
+            region: form.region,
+            country: form.country,
+          },
+        })
+  
+        cityId = city.cityId
+      }
+  
+      const body = {
+        cityId,
+        arrivalDate: form.arrivalDate,
+        departureDate: form.departureDate,
+        notes: form.notes || null,
+      }
+  
       if (form.itineraryId) {
         await api(`/trips/${tripId}/itineraries/${form.itineraryId}`, {
           method: 'PUT',
@@ -360,7 +378,7 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
           body,
         })
       }
-
+  
       setForm(null)
       await onChanged()
     } catch (requestError) {
@@ -442,17 +460,59 @@ function ItineraryPanel({ tripId, trip, isOwner, itineraries, onChanged }) { // 
           onClose={() => setForm(null)}
         >
           <form className="form-stack" onSubmit={saveStop}>
-            <label className="field">
-              <span>City</span>
-              <select name="cityId" value={form.cityId} onChange={updateForm} required>
-                <option value="">Choose a city</option>
-                {cities.map((city) => (
-                  <option key={city.cityId} value={city.cityId}>
-                    {[city.cityName, city.region, city.country].filter(Boolean).join(', ')}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {form.itineraryId ? (
+  <label className="field">
+    <span>City</span>
+    <select
+      name="cityId"
+      value={form.cityId}
+      onChange={updateForm}
+      required
+    >
+      {cities.map((city) => (
+        <option key={city.cityId} value={city.cityId}>
+          {[city.cityName, city.region, city.country]
+            .filter(Boolean)
+            .join(', ')}
+        </option>
+      ))}
+    </select>
+  </label>
+            ) : (
+              <>
+                <label className="field">
+                  <span>City</span>
+                  <input
+                    name="cityName"
+                    value={form.cityName || ''}
+                    onChange={updateForm}
+                    placeholder="City name"
+                    required
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Region or state (optional)</span>
+                  <input
+                    name="region"
+                    value={form.region || ''}
+                    onChange={updateForm}
+                    placeholder="e.g. Virginia"
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Country</span>
+                  <input
+                    name="country"
+                    value={form.country || ''}
+                    onChange={updateForm}
+                    placeholder="e.g. United States"
+                    required
+                  />
+                </label>
+              </>
+            )}
 
             <div className="form-row">
               <label className="field">
