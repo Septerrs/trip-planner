@@ -29,8 +29,8 @@ public class ItemRepository {
 
     private static final String SELECT_ITEM = """
             SELECT it.itinerary_id, it.item_no, it.item_type, it.scheduled_date,
-                   it.start_time, it.end_time, it.notes,
-                   p.place_id, p.name AS place_name, p.place_type, p.price_range, p.rating, p.street,
+                   it.start_time, it.end_time, it.notes, it.place_name,
+                   p.place_id, p.name AS catalog_place_name, p.place_type, p.price_range, p.rating, p.street,
                    i.departure_date
             FROM Itinerary_item it
             JOIN Itinerary i ON i.itinerary_id = it.itinerary_id
@@ -42,7 +42,7 @@ public class ItemRepository {
         Integer placeId = rs.getObject("place_id", Integer.class);
         PlaceRef place = placeId == null ? null : new PlaceRef(
                 placeId,
-                rs.getString("place_name"),
+                rs.getString("catalog_place_name"),
                 rs.getString("place_type"),
                 rs.getString("price_range"),
                 rs.getBigDecimal("rating"),
@@ -56,6 +56,7 @@ public class ItemRepository {
                 rs.getObject("start_time", LocalTime.class),
                 rs.getObject("end_time", LocalTime.class),
                 rs.getString("notes"),
+                rs.getString("place_name"),
                 place,
                 "lodging".equals(type) ? rs.getObject("departure_date", LocalDate.class) : null);
     };
@@ -93,8 +94,8 @@ public class ItemRepository {
     public void insert(int itineraryId, int itemNo, ItemRequest req) {
         jdbc.update("""
                 INSERT INTO Itinerary_item
-                  (itinerary_id, item_no, item_type, scheduled_date, start_time, end_time, notes, place_id)
-                VALUES (:itineraryId, :itemNo, :itemType, :date, :start, :end, :notes, :placeId)
+                  (itinerary_id, item_no, item_type, scheduled_date, start_time, end_time, notes, place_id, place_name)
+                VALUES (:itineraryId, :itemNo, :itemType, :date, :start, :end, :notes, :placeId, :placeName)
                 """, params(req).addValue("itineraryId", itineraryId).addValue("itemNo", itemNo));
     }
 
@@ -102,7 +103,7 @@ public class ItemRepository {
         jdbc.update("""
                 UPDATE Itinerary_item
                 SET item_type = :itemType, scheduled_date = :date, start_time = :start,
-                    end_time = :end, notes = :notes, place_id = :placeId
+                    end_time = :end, notes = :notes, place_id = :placeId, place_name = :placeName
                 WHERE itinerary_id = :itineraryId AND item_no = :itemNo
                 """, params(req).addValue("itineraryId", itineraryId).addValue("itemNo", itemNo));
     }
@@ -119,6 +120,7 @@ public class ItemRepository {
                 .addValue("start", req.startTime() == null ? null : Time.valueOf(req.startTime()), Types.TIME)
                 .addValue("end", req.endTime() == null ? null : Time.valueOf(req.endTime()), Types.TIME)
                 .addValue("notes", req.notes())
+                .addValue("placeName", req.placeName())
                 .addValue("placeId", req.placeId(), Types.INTEGER);
     }
 }

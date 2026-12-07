@@ -4,7 +4,6 @@ import {
   createActivity,
   deleteActivity,
   listActivities,
-  searchPlaces,
   updateActivity,
 } from '../services/v2.js'
 
@@ -28,7 +27,6 @@ export default function ActivityPanel({
   onChanged,
 }) {
   const [activities, setActivities] = useState([])
-  const [places, setPlaces] = useState([])
   const [form, setForm] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -42,15 +40,11 @@ export default function ActivityPanel({
       setError('')
 
       try {
-        const [activityResults, placeResults] = await Promise.all([
-          listActivities(tripId, itineraryId),
-          searchPlaces({ cityId }),
-        ])
+        const activityResults = await listActivities(tripId, itineraryId)
 
         if (!active) return
 
         setActivities(activityResults)
-        setPlaces(placeResults)
       } catch (requestError) {
         if (active) setError(requestError.message)
       } finally {
@@ -73,7 +67,7 @@ export default function ActivityPanel({
       startTime: '',
       endTime: '',
       notes: '',
-      placeId: '',
+      placeName: '',
     })
   }
 
@@ -86,7 +80,7 @@ export default function ActivityPanel({
       startTime: activity.startTime || '',
       endTime: activity.endTime || '',
       notes: activity.notes || '',
-      placeId: activity.placeId ? String(activity.placeId) : '',
+      placeName: activity.placeName || '',
     })
   }
 
@@ -112,17 +106,13 @@ export default function ActivityPanel({
 
     setSaving(true)
 
-    const selectedPlace = places.find(
-      (place) => place.placeId === Number(form.placeId),
-    )
-
     const activityData = {
       itemType: form.itemType,
       scheduledDate: form.scheduledDate,
       startTime: form.startTime || null,
       endTime: form.endTime || null,
       notes: form.notes.trim() || null,
-      placeId: selectedPlace?.placeId ?? null,
+      placeName: form.placeName.trim() || null,
     }
 
     try {
@@ -310,19 +300,13 @@ export default function ActivityPanel({
 
             <label className="field">
               <span>Place (optional)</span>
-              <select
-                name="placeId"
-                value={form.placeId}
+              <input
+                name="placeName"
+                value={form.placeName}
                 onChange={updateForm}
-              >
-                <option value="">No place selected</option>
-                {places.map((place) => (
-                  <option value={place.placeId} key={place.placeId}>
-                    {place.name}
-                  </option>
-                ))}
-              </select>
-              <small className="muted">Choose a place in this city stop.</small>
+                maxLength={150}
+                placeholder="Type a place name"
+              />
             </label>
 
             <label className="field">

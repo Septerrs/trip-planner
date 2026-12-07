@@ -32,7 +32,7 @@ GRANT SELECT, INSERT, UPDATE ON tripdb.`User` TO trip_app_role;
 GRANT SELECT ON tripdb.User_public TO trip_app_role;
 
 
-GRANT SELECT ON tripdb.City       TO trip_app_role;
+GRANT SELECT, INSERT ON tripdb.City TO trip_app_role;
 GRANT SELECT ON tripdb.Place      TO trip_app_role;
 GRANT SELECT ON tripdb.Category   TO trip_app_role;
 GRANT SELECT ON tripdb.Classifies TO trip_app_role;

@@ -14,6 +14,7 @@ public record ItemResponse(
         @JsonFormat(pattern = "HH:mm") LocalTime startTime,
         @JsonFormat(pattern = "HH:mm") LocalTime endTime,
         String notes,
+        String placeName,
         PlaceRef place,             
         LocalDate checkOutDate      
 ) {
